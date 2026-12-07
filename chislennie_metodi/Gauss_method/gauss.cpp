@@ -41,7 +41,7 @@ static int solve(double *a, double *b, double *x, int n, bool by_row, bool by_co
         for (int j = i + 1; j < n; j++) y[i] -= a[i * n + j] * y[j];
         y[i] /= a[i * n + i];
     }
-    for (int i = 0; i < n; i++) x[i] = y[perm[i]];
+    for (int i = 0; i < n; i++) x[perm[i]] = y[i];
     return 0;
 }
 
