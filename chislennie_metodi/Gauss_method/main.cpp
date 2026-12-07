@@ -197,7 +197,13 @@ void print_result(const double *a, const double *b, const double *x, double *r, 
 
     if (exact) {
         for (int i = 0; i < n; i++) r[i] = (i % 2 ? -1. : 1.) - x[i];
-        cout << "\nMax error |x_exact - x|: " << chebyshev_norm(r, n) << '\n';
+        cout << "\nError vector e = x_exact - x:\n";
+        print_vector(r, n, size);
+        cout << scientific << setprecision(7)
+             << "\nError Evklid_metric: " << euclid_norm(r, n) << '\n'
+             << "Error Manhattan_metric: " << manhattan_norm(r, n) << '\n'
+             << "Max error |x_exact - x|: " << chebyshev_norm(r, n) << '\n'
+             << "Error Mean_error_metric: " << mean_error_norm(r, n) << '\n';
     }
     cout << fixed << setprecision(6) << "\nElapsed time: " << t << " seconds\n";
 }
