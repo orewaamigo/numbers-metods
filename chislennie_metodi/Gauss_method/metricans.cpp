@@ -28,7 +28,7 @@ double manhattan_norm(const double *v, int n)
 double chebyshev_norm(const double *v, int n)
 {
     double m = 0;
-    for (int i = 0; i < n; i++) m = max(m, v[i]);
+    for (int i = 0; i < n; i++) m = max(m, abs(v[i]));
     return m;
 }
 
