@@ -30,6 +30,8 @@ int fill_up_keyboard(double *a, double *b, int n)
 int fill_up_file(double *a, double *b, int n, const string &fname)
 {
     ifstream fin(fname);
+    int dummy;
+    if (!(fin >> dummy)) return -1;
 
     for (int i = 0; i < n * n; i++)
         if (!(fin >> a[i])) return -1;
