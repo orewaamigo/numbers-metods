@@ -29,12 +29,8 @@ static double power_method(const double *a, int n, double shift, double sign)
     return lambda;
 }
 
-int optimal_param(const double *a, const double *b, double *x, int n, double eps, int max_iter,
-                  double &l_min, double &l_max, int &iters)
+int eigen_bounds(const double *a, int n, double &l_min, double &l_max)
 {
-    vector<double> r(n);
-    double b_norm = 0;
-
     for (int i = 0; i < n; i++)
         for (int j = 0; j < i; j++)
             if (abs(a[i * n + j] - a[j * n + i]) > 1e-12 * (abs(a[i * n + j]) + abs(a[j * n + i])))
@@ -43,7 +39,14 @@ int optimal_param(const double *a, const double *b, double *x, int n, double eps
     l_max = power_method(a, n, 0, 1);
     l_min = l_max - power_method(a, n, l_max, -1);
     if (l_max <= 0 || l_min <= 1e-14 * l_max) return -2;
-    double tau = 2 / (l_min + l_max);
+    return 0;
+}
+
+int simple_iteration(const double *a, const double *b, double *x, int n, double tau, double eps, int max_iter,
+                     int &iters)
+{
+    vector<double> r(n);
+    double b_norm = 0;
 
     for (int i = 0; i < n; i++) {
         x[i] = 0;
@@ -58,7 +61,16 @@ int optimal_param(const double *a, const double *b, double *x, int n, double eps
             r_norm += r[i] * r[i];
         }
         if (r_norm <= eps * eps * b_norm) return 0;
+        if (!(r_norm <= 1e30 * b_norm)) return 2;  // расходится (или получилось inf/nan)
         for (int i = 0; i < n; i++) x[i] -= tau * r[i];
     }
     return 1;
+}
+
+int optimal_param(const double *a, const double *b, double *x, int n, double eps, int max_iter,
+                  double &l_min, double &l_max, int &iters)
+{
+    int res = eigen_bounds(a, n, l_min, l_max);
+    if (res) return res;
+    return simple_iteration(a, b, x, n, 2 / (l_min + l_max), eps, max_iter, iters);
 }

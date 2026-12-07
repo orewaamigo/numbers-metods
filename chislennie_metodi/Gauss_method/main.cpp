@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 #include <fstream>
 #include <iomanip>
@@ -19,6 +20,7 @@ void print_vector(const double *v, int n, int size);
 double run_method(int method, double *a, double *b, double *x, int n, double eps, int max_iter);
 void print_result(const double *a, const double *b, const double *x, double *r, int n, int size, bool exact, double t);
 void compare_storage(const double *a_saved, const double *b_saved, double *a, double *b, double *x, double *r, int n);
+void research_tau(const double *a, const double *b, double *x, double *r, int n, bool exact, double eps, int max_iter);
 
 int main()
 {
@@ -99,8 +101,9 @@ int main()
          << "4 - Simple iteration with optimal parameter\n"
          << "5 - Compare all methods\n"
          << "6 - Compare storage: 1D array a[i*n+j] vs 2D array a[i][j]\n"
+         << "7 - Research: simple iteration with different tau\n"
          << "Your choice: ";
-    if (!(cin >> method) || method < 0 || method > 6) {
+    if (!(cin >> method) || method < 0 || method > 7) {
         cout << "Wrong input\n";
         return -7;
     }
@@ -108,12 +111,16 @@ int main()
         compare_storage(a_saved, b_saved, a, b, x, r, n);
         return 0;
     }
-    if (method >= 4) {
+    if (method == 4 || method == 5 || method == 7) {
         cout << "Input eps and max number of iterations: ";
         if (!(cin >> eps >> max_iter) || eps <= 0 || max_iter < 1) {
             cout << "Wrong input\n";
             return -8;
         }
+    }
+    if (method == 7) {
+        research_tau(a_saved, b_saved, x, r, n, exact, eps, max_iter);
+        return 0;
     }
 
     for (int m = (method == 5 ? 0 : method); m <= (method == 5 ? 4 : method); m++) {
@@ -181,7 +188,8 @@ double run_method(int method, double *a, double *b, double *x, int n, double eps
              << "tau_opt = 2 / (lambda_min + lambda_max) = " << 2 / (l_min + l_max) << '\n'
              << fixed << "q = (lambda_max - lambda_min) / (lambda_max + lambda_min) = "
              << (l_max - l_min) / (l_max + l_min) << '\n'
-             << "Iterations: " << iters << (res ? " (eps not reached!)" : "") << '\n';
+             << "Iterations: " << iters << (res == 1 ? " (eps not reached!)" : res == 2 ? " (diverges!)" : "")
+             << '\n';
     }
     return double(t) / CLOCKS_PER_SEC;
 }
@@ -250,4 +258,59 @@ void compare_storage(const double *a_saved, const double *b_saved, double *a, do
          << setw(22) << "2D  a[i][j]" << scientific << setprecision(4) << setw(18) << r_2d
          << fixed << setprecision(6) << t_2d << '\n' << right;
     if (t_1d > 0) cout << "2D / 1D time ratio: " << setprecision(2) << t_2d / t_1d << '\n';
+}
+
+void research_tau(const double *a, const double *b, double *x, double *r, int n, bool exact, double eps, int max_iter)
+{
+    double l_min, l_max;
+    int res = eigen_bounds(a, n, l_min, l_max);
+    if (res == -1) cout << "Matrix is not symmetric: method is not applicable\n";
+    if (res == -2) cout << "Matrix is not positive definite: method is not applicable\n";
+    if (res) return;
+
+    const double tau_opt = 2 / (l_min + l_max);
+    const double factors[] = {0.25, 0.5, 0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0};
+
+    cout << "\n========== Simple iteration: iterations vs tau ==========\n"
+         << scientific << setprecision(7)
+         << "lambda_min = " << l_min << ", lambda_max = " << l_max << '\n'
+         << "tau_opt = 2 / (lambda_min + lambda_max) = " << tau_opt << '\n'
+         << "convergence only for 0 < tau < 2 / lambda_max = " << 2 / l_max
+         << "  (tau / tau_opt < " << fixed << setprecision(4) << (l_min + l_max) / l_max << ")\n"
+         << "q(tau) = max(|1 - tau*lambda_min|, |1 - tau*lambda_max|),"
+         << " theory: iterations <= ln(eps) / ln(q)\n\n";
+
+    cout << setw(10) << "tau/opt" << setw(14) << "tau" << setw(10) << "q" << setw(10) << "theory"
+         << setw(10) << "iters" << setw(14) << "||Ax-b||" << setw(14) << (exact ? "max error" : "") << setw(11)
+         << "time, s" << '\n';
+    for (double f : factors) {
+        double tau = f * tau_opt;
+        double q = max(abs(1 - tau * l_min), abs(1 - tau * l_max));
+        int iters = 0;
+
+        clock_t t = clock();
+        res = simple_iteration(a, b, x, n, tau, eps, max_iter, iters);
+        double time = double(clock() - t) / CLOCKS_PER_SEC;
+
+        cout << fixed << setprecision(2) << setw(10) << f << scientific << setprecision(4) << setw(14) << tau
+             << fixed << setprecision(5) << setw(10) << q;
+        if (q < 1) cout << setw(10) << (int)ceil(log(eps) / log(q));
+        else cout << setw(10) << "inf";
+
+        if (res == 2) {
+            cout << setw(10) << iters << "   diverges\n";
+            continue;
+        }
+        calc_ax_b(a, x, b, r, n);
+        cout << setw(10) << iters << (res == 1 ? "!" : " ") << scientific << setprecision(4) << setw(13)
+             << euclid_norm(r, n);
+        if (exact) {
+            for (int i = 0; i < n; i++) r[i] = (i % 2 ? -1. : 1.) - x[i];
+            cout << setw(14) << chebyshev_norm(r, n);
+        } else {
+            cout << setw(14) << "";
+        }
+        cout << fixed << setprecision(4) << setw(11) << time << '\n';
+    }
+    cout << "\n! - eps not reached in max_iter iterations\n";
 }
