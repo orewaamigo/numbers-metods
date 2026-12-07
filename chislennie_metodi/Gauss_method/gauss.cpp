@@ -16,10 +16,10 @@ static int solve(double *a, double *b, double *x, int n, bool by_row, bool by_co
 
     for (int k = 0; k < n; k++) {
         int p = k, q = k, i_end = by_col ? n : k + 1, j_end = by_row ? n : k + 1;
-        double max_el = a[k * n + k];
+        double max_el = abs(a[k * n + k]);
         for (int i = k; i < i_end; i++)
             for (int j = k; j < j_end; j++)
-                if (a[i * n + j] > max_el) { max_el = a[i * n + j]; p = i; q = j; }
+                if (abs(a[i * n + j]) > max_el) { max_el = abs(a[i * n + j]); p = i; q = j; }
 
         if (max_el <= EPS * max_a) return k + 1;
 
