@@ -111,6 +111,7 @@ int main()
     }
 
     for (int m = (method == 5 ? 0 : method); m <= (method == 5 ? 4 : method); m++) {
+        copy(a_saved, a_saved + n * n + n, a);
         double t = run_method(m, a, b, x, n, eps, max_iter);
         if (t < 0) continue;
         if (method < 4) {
