@@ -43,7 +43,7 @@ int optimal_param(const double *a, const double *b, double *x, int n, double eps
     l_max = power_method(a, n, 0, 1);
     l_min = l_max - power_method(a, n, l_max, -1);
     if (l_max <= 0 || l_min <= 1e-14 * l_max) return -2;
-    double tau = 1 / l_max;
+    double tau = 2 / (l_min + l_max);
 
     for (int i = 0; i < n; i++) {
         x[i] = 0;
