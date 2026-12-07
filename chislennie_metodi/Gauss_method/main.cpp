@@ -18,6 +18,7 @@ void print_matrix(const double *a, const double *b, int n, int size);
 void print_vector(const double *v, int n, int size);
 double run_method(int method, double *a, double *b, double *x, int n, double eps, int max_iter);
 void print_result(const double *a, const double *b, const double *x, double *r, int n, int size, bool exact, double t);
+void compare_storage(const double *a_saved, const double *b_saved, double *a, double *b, double *x, double *r, int n);
 
 int main()
 {
@@ -97,10 +98,15 @@ int main()
          << "3 - The max value of Gaussian matrix\n"
          << "4 - Simple iteration with optimal parameter\n"
          << "5 - Compare all methods\n"
+         << "6 - Compare storage: 1D array a[i*n+j] vs 2D array a[i][j]\n"
          << "Your choice: ";
-    if (!(cin >> method) || method < 0 || method > 5) {
+    if (!(cin >> method) || method < 0 || method > 6) {
         cout << "Wrong input\n";
         return -7;
+    }
+    if (method == 6) {
+        compare_storage(a_saved, b_saved, a, b, x, r, n);
+        return 0;
     }
     if (method >= 4) {
         cout << "Input eps and max number of iterations: ";
@@ -206,4 +212,42 @@ void print_result(const double *a, const double *b, const double *x, double *r, 
              << "Error Mean_error_metric: " << mean_error_norm(r, n) << '\n';
     }
     cout << fixed << setprecision(6) << "\nElapsed time: " << t << " seconds\n";
+}
+
+void compare_storage(const double *a_saved, const double *b_saved, double *a, double *b, double *x, double *r, int n)
+{
+    cout << "\n========== Max value of Gaussian matrix: 1D vs 2D storage ==========\n";
+
+    copy(a_saved, a_saved + n * n + n, a);
+    clock_t t = clock();
+    int res_1d = max_full_matrix_el(a, b, x, n);
+    double t_1d = double(clock() - t) / CLOCKS_PER_SEC;
+    double r_1d = 0;
+    if (!res_1d) {
+        calc_ax_b(a_saved, x, b_saved, r, n);
+        r_1d = euclid_norm(r, n);
+    }
+
+    vector<vector<double>> a2(n, vector<double>(n));
+    for (int i = 0; i < n; i++) copy(a_saved + i * n, a_saved + i * n + n, a2[i].begin());
+    copy(b_saved, b_saved + n, b);
+    t = clock();
+    int res_2d = max_full_matrix_el_2d(a2, b, x, n);
+    double t_2d = double(clock() - t) / CLOCKS_PER_SEC;
+    double r_2d = 0;
+    if (!res_2d) {
+        calc_ax_b(a_saved, x, b_saved, r, n);
+        r_2d = euclid_norm(r, n);
+    }
+
+    if (res_1d || res_2d) {
+        cout << "Pivot is zero or too small: method can't solve this system\n";
+        return;
+    }
+    cout << left << setw(22) << "Storage" << setw(18) << "||Ax-b||" << "Time, s\n" << right
+         << left << setw(22) << "1D  a[i*n+j]" << scientific << setprecision(4) << setw(18) << r_1d
+         << fixed << setprecision(6) << t_1d << '\n'
+         << setw(22) << "2D  a[i][j]" << scientific << setprecision(4) << setw(18) << r_2d
+         << fixed << setprecision(6) << t_2d << '\n' << right;
+    if (t_1d > 0) cout << "2D / 1D time ratio: " << setprecision(2) << t_2d / t_1d << '\n';
 }
